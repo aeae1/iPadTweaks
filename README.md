@@ -1,6 +1,6 @@
 # iPadTweaks
 
-Two independent, experimental SpringBoard tweaks for **rootless iPadOS 15**. Built for arm64 and arm64e, targeting an M1 iPad Pro running iPadOS 15.2 with Dopamine. Neither current build has been verified on physical hardware. Install one at a time.
+Two independent, experimental SpringBoard tweaks for **rootless iPadOS 15**. Both packages include arm64 and arm64e builds. Install one at a time.
 
 | Package | Purpose | Direct download |
 | --- | --- | --- |
@@ -8,6 +8,17 @@ Two independent, experimental SpringBoard tweaks for **rootless iPadOS 15**. Bui
 | [No Multitasking Dots](NoMultitaskingDots/) | Hide the three dots and suppress the Split View unpin drag. | [NoMultitaskingDots-1.0.2.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/NoMultitaskingDots-1.0.2.deb) |
 
 [Package checksums](packages/SHA256SUMS) · [Build and test instructions](BUILD.md)
+
+## Tested on iPad
+
+Both packages were tested together on an **11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine**.
+
+| Version | Confirmed on this iPad |
+| --- | --- |
+| ReynardDefault Lite 0.1.0 | Tapping an external web link opened it directly in Reynard. |
+| No Multitasking Dots 1.0.2 | The dots disappeared. Tapping their former location did nothing, and dragging there no longer moved the app. |
+
+These results cover one device and OS version. Other configurations and long-term stability remain unverified.
 
 ## Install and test
 

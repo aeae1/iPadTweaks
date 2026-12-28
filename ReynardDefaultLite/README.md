@@ -2,6 +2,8 @@
 
 A small, independent implementation of the link handoff idea in [guacforlife/ReynardDefault](https://github.com/guacforlife/ReynardDefault). Experimental rootless package for iPadOS 15. It does not register a new browser in Apple's Settings list.
 
+**Tested on an 11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine.** With No Multitasking Dots 1.0.2 also active, tapping an external web link opened it directly in Reynard.
+
 ## Using it
 
 1. Install [Reynard](https://github.com/minh-ton/reynard-browser) separately and confirm it opens. Leave Safari selected as the system default.
