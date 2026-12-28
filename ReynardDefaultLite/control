@@ -1,0 +1,14 @@
+Package: io.github.aeae1.reynarddefaultlite
+Name: ReynardDefault Lite
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Section: Tweaks
+Maintainer: aeae1
+Author: aeae1
+Homepage: https://github.com/aeae1/iPadTweaks
+Depends: firmware (>= 15.0), firmware (<< 16.0), ellekit | mobilesubstrate
+Conflicts: com.guacforlife.reynarddefault, com.lpane.browserdefault
+Description: Open Safari-bound web links in Reynard on jailbroken iPadOS 15
+ Experimental. Requires Reynard installed separately and Safari selected
+ as the system browser. Only active with SpringBoard tweak injection.
+ No preferences or Control Center components. Respring to apply or remove.
