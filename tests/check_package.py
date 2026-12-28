@@ -10,7 +10,9 @@ import tarfile
 
 deb = pathlib.Path(sys.argv[1])
 name = deb.name.split('-')[0]
-assert name in ('NoMultitaskingDots','ReynardDefaultLite')
+if not __debug__:
+    raise RuntimeError("Run with Python assertions enabled.")
+assert name in ('NoMultitaskingDots','ReynardDefaultLite','NoSplit')
 base = './var/jb/Library/MobileSubstrate/DynamicLibraries/' + name
 
 def read_tar(option):
@@ -29,6 +31,12 @@ assert set(control) == {'./control'}
 metadata = control['./control'].decode()
 assert 'Architecture: iphoneos-arm64\n' in metadata
 assert 'permaflex' not in next(s for s in metadata.splitlines() if s.startswith('Depends:')).lower()
+if name == 'NoSplit':
+    assert 'Package: local.ipad.nosplit\n' in metadata
+    assert 'Depends: firmware (>= 15.2), firmware (<< 15.2.1), ellekit | mobilesubstrate\n' in metadata
+    assert 'Conflicts: local.ipad.nomultitaskingdots, local.ipad.permaflex.nomultitaskingdots\n' in metadata
+    ver = next(s for s in metadata.splitlines() if s.startswith('Version: ')).split()[1]
+    assert deb.name == f'NoSplit-{ver}.deb'
 data = read_tar('--fsys-tarfile')
 assert set(data) == {base+'.plist', base+'.dylib'}
 assert plistlib.loads(data[base+'.plist']) == {'Filter': {'Bundles': ['com.apple.springboard']}}
@@ -58,9 +66,33 @@ for i in range(2):
             start,count = struct.unpack_from('<II',binary,pos+8)
             sig = binary[start:start+count]
         pos += size
-    assert version == (2,0xf0000,0xf0200) and b'__init_offsets' in binary
+    minimum = 0xf0200 if name == 'NoSplit' else 0xf0000
+    assert version == (2,minimum,0xf0200) and b'__init_offsets' in binary
     assert sorted(libs) == ['/usr/lib/libSystem.B.dylib','/usr/lib/libobjc.A.dylib']
-    if name=='NoMultitaskingDots':
+    if name == 'NoSplit':
+        required = [b'SBMainWorkspace', b'isMedusaEnabled',
+                    b'SBFluidSwitcherViewController', b'displayItemSupportsMedusa:',
+                    b'SBFluidSwitcherGestureManager', b'_shouldBeginFloatingApplicationPresentGesture:',
+                    b'_shouldSplitViewApplicationUnpinGesture:receiveTouch:',
+                    b'19C56', b'hw.machine', b'kern.osversion', b'SpringBoard',
+                    b'NoSplit.log', b'NoSplit.previous.log', b'/var/mobile/Library/Logs/NoSplit',
+                    b'B16@0:8', b'B24@0:8@16', b'B32@0:8@16@24']
+        for token in (b'SBMedusaEnabled', b'medusaCapabilities', b'isMultitaskingAllowed',
+                      b'modifyApplicationContext:', b'canHandleSession:', b'com.minh-ton',
+                      b'setHidden:', b'didMoveToWindow', b'UIApplicationSupportsMultipleScenes'):
+            assert token not in binary, token
+        # No Foundation, Objective-C messaging, network, task or preference APIs.
+        expected = set('''___error ___stack_chk_fail ___stack_chk_guard __dispatch_main_q
+            _class_getInstanceMethod _class_getSuperclass _close _dispatch_after_f
+            _dispatch_async_f _dispatch_queue_create _dispatch_time _dladdr _fstat
+            _fstatat _geteuid _getpid _getprogname _method_getImplementation
+            _method_getTypeEncoding _method_setImplementation _mkdir _objc_lookUpClass
+            _open _openat _pthread_main_np _renameat _sel_registerName _snprintf
+            _sysctlbyname _syslog _time _write dyld_stub_binder'''.split())
+        actual = set(subprocess.check_output(['llvm-nm', '--arch=' + label, '-u', '-'],
+                                              input=buf).decode().split())
+        assert actual == expected, (actual - expected, expected - actual)
+    elif name=='NoMultitaskingDots':
         required=[b'_SBTopAffordanceView', b'SBTopAffordanceDotsView', b'didMoveToWindow',
                   b'setHidden:', b'window', b'_shouldSplitViewApplicationUnpinGesture:receiveTouch:']
     else:
@@ -83,6 +115,6 @@ for i in range(2):
     for j in range(pages):
         page = binary[j*step:min((j+1)*step,limit)]
         assert hashlib.sha256(page).digest() == directory[hashes+32*j:hashes+32*(j+1)]
-    print(f'PASS {label} iOS 15.0 minimum, constructor, imports, {pages} signed pages')
+    print(f'PASS {label} iOS 15.{(minimum >> 8) & 255} minimum, constructor, imports, {pages} signed pages')
 assert seen == {0, 0x80000002}
 print('SHA-256', hashlib.sha256(deb.read_bytes()).hexdigest(), deb.name)

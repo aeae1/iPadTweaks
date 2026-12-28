@@ -1,24 +1,29 @@
 # iPadTweaks
 
-Two independent, experimental SpringBoard tweaks for **rootless iPadOS 15**. Both packages include arm64 and arm64e builds. Install one at a time.
+Experimental SpringBoard tweaks for **rootless iPadOS 15**. Packages include arm64 and arm64e builds. Install one at a time.
+
+**Choose one multitasking tweak.** NoSplit includes the top-center behavior and targets multiwindow actions across apps. Remove No Multitasking Dots before testing NoSplit. ReynardDefault Lite can stay installed.
 
 | Package | Purpose | Direct download |
 | --- | --- | --- |
 | [ReynardDefault Lite](ReynardDefaultLite/) | Hand ordinary Safari-bound web links to Reynard. | [ReynardDefaultLite-0.1.0.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/ReynardDefaultLite-0.1.0.deb) |
 | [No Multitasking Dots](NoMultitaskingDots/) | Hide the three dots and suppress the Split View unpin drag. | [NoMultitaskingDots-1.0.2.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/NoMultitaskingDots-1.0.2.deb) |
+| [NoSplit](NoSplit/) | Suppress Split View, Slide Over and the dots. Experimental, 11-inch M1 iPad Pro on 15.2 build 19C56 only. | [NoSplit-0.1.0.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/NoSplit-0.1.0.deb) |
+
+[NoSplit setup, logs and recovery](NoSplit/README.md) · [15.2 technical findings](NoSplit/FINDINGS.md)
 
 [Package checksums](packages/SHA256SUMS) · [Build and test instructions](BUILD.md)
 
 ## Tested on iPad
 
-Both packages were tested together on an **11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine**.
+Only the two packages listed below were tested together on an **11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine**.
 
 | Version | Confirmed on this iPad |
 | --- | --- |
 | ReynardDefault Lite 0.1.0 | Tapping an external web link opened it directly in Reynard. |
 | No Multitasking Dots 1.0.2 | The dots disappeared. Tapping their former location did nothing, and dragging there no longer moved the app. |
 
-These results cover one device and OS version. Other configurations and long-term stability remain unverified.
+**NoSplit 0.1.0 has not been tested on a physical iPad.** These results cover one device and OS version. Other configurations and long-term stability remain unverified.
 
 ## Install and test
 
@@ -31,7 +36,7 @@ These are standalone downloads. This GitHub project is not an APT source.
 
 ## Recovery
 
-If a new package triggers Safe Mode, choose **Dismiss**, remove the last package in Sileo and respring. If you cannot reach the home screen, force restart, then use Dopamine with **Tweak Injection** off to regain Sileo access. Remove the package before turning injection back on. Both tweaks are inactive after an ordinary restart until the jailbreak is active again.
+If a new package triggers Safe Mode, choose **Dismiss**, remove the last package in Sileo and respring. If you cannot reach the home screen, force restart, then use Dopamine with **Tweak Injection** off to regain Sileo access. Remove the package before turning injection back on. These tweaks are inactive after an ordinary restart until the jailbreak is active again.
 
 ## Reporting a problem
 

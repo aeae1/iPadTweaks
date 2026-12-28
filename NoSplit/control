@@ -1,0 +1,12 @@
+Package: local.ipad.nosplit
+Name: NoSplit
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Section: Tweaks
+Maintainer: aeae1
+Depends: firmware (>= 15.2), firmware (<< 15.2.1), ellekit | mobilesubstrate
+Conflicts: local.ipad.nomultitaskingdots, local.ipad.permaflex.nomultitaskingdots
+Description: Suppress Split View and Slide Over on the 11-inch M1 iPad Pro
+ Experimental. Only activates on iPad13,4 through iPad13,7 running 19C56.
+ Targets the three-dot menu and unpin gesture too. Close existing
+ pairs and Slide Over windows first. Respring after installing or removing.

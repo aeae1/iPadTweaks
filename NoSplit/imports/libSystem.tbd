@@ -1,0 +1,12 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ arm64-ios, arm64e-ios ]
+install-name: /usr/lib/libSystem.B.dylib
+exports:
+  - targets: [ arm64-ios, arm64e-ios ]
+    symbols: [ dyld_stub_binder, __dispatch_main_q, _dispatch_async_f, _pthread_main_np,
+               _dispatch_after_f, _dispatch_queue_create, _dispatch_time, _dladdr,
+               _getprogname, _sysctlbyname, _time, _getpid, _snprintf, _syslog,
+               _open, _openat, _close, _fstat, _fstatat, _renameat, _geteuid,
+               _write, ___error, _mkdir, ___stack_chk_fail, ___stack_chk_guard ]
+...

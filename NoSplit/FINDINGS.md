@@ -1,0 +1,48 @@
+# Does the old iPad multitasking switch still work?
+
+**The preference survives on iPadOS 15.2. Setting it to false alone is unreliable.** On the inspected M1 iPad system image, another input to the decision defaults to enabled. NoSplit intercepts the resulting interface decision inside SpringBoard. It leaves the preference and global feature flags unchanged.
+
+## What was checked
+
+This analysis used the system volume in Apple's public `iPad_Pro_Spring_2021_15.2_19C56_Restore.ipsw`. The 11-inch third-generation iPad Pro variants iPad13,4 through iPad13,7 share this file. The inspected volume identified itself as `SkyC19C56.J517J518J522J523OS`. Read-only range requests retrieved the relevant parts of the image. The checks covered the shipped preference files, the ARM64e SpringBoard and SpringBoardFoundation class and method records and the control flow of selected UI decisions. The image was never booted or installed. This repository includes no Apple binaries.
+
+1. The file `System/Library/CoreServices/SpringBoard.app/com.apple.springboard-cloud-users.defaults` lists `SBMedusaEnabled` as true and marks it for ubiquitous preferences. SpringBoardFoundation's `SBWorkspaceDefaults` binds the dynamic property `medusaEnabled` to that key. There is no need to edit or synchronize the key.
+2. SpringBoard's `SBMainWorkspace` recomputes its cached Boolean in `_updateMedusaEnablementAndNotify:`. In the normal path examined, the workspace default and a helper result are combined with OR, then checked against the platform's nonzero multitasking capability. The helper checks the SpringBoard feature names `IMT` and `Bay`. The image's `System/Library/FeatureFlags/Domain/SpringBoard.plist` has `Bay` enabled. Runtime overrides can change effective flags. This explains why finding the old preference does not establish a working off switch.
+3. The normal state-change code can request a layout transition, clear secondary layout roles and post a notification. NoSplit never calls that code, writes the cached field or forces a layout transition. **Close pairs and floating windows before installing.** Existing stored layouts can survive.
+4. The switcher's `isMedusaEnabled` forwards to the main workspace. The workspace decision is also queried when evaluating application layout, certain system gestures, drop proposals, keyboard actions and top-center controls. SpringBoard checks this value before creating the three-dot affordance. The separate unpin gesture is why merely hiding the view was insufficient.
+5. Two additional branches deserve attention. The mixed-grid switcher tests each item's eligibility for pairing. A floating-app presentation gesture also has its own start decision. Hardware capabilities and per-application declarations have much broader effects, including keyboard handling, orientation, snapshots and status-bar layout. NoSplit leaves them alone.
+
+## Four local decisions
+
+All four signatures were present on the 19C56 device image. Each replacement returns false. All are instance methods. The same lookup and exact type checks repeat at runtime.
+
+| Class | Decision | Encoding | Intended effect |
+| --- | --- | --- | --- |
+| SBMainWorkspace | `isMedusaEnabled` | `B16@0:8` | Decline multiwindow policy queries including top controls and edge drop proposals. |
+| SBFluidSwitcherViewController | `displayItemSupportsMedusa:` | `B24@0:8@16` | Make items ineligible for new switcher pairs. Can also affect shelf drag eligibility, previews and card appearance. |
+| SBFluidSwitcherGestureManager | `_shouldBeginFloatingApplicationPresentGesture:` | `B24@0:8@16` | Decline presenting a floating app by gesture. |
+| SBFluidSwitcherGestureManager | `_shouldSplitViewApplicationUnpinGesture:receiveTouch:` | `B32@0:8@16@24` | Decline the top-center unpin drag. This overlaps No Multitasking Dots 1.0.2. |
+
+NoSplit replaces the standalone dots package. It relies on SpringBoard's own menu creation decision and directly declines the unpin gesture. There is no visibility setter hook or global touch filter. The earlier device test of the standalone package does not validate NoSplit.
+
+The setup runs once on the main queue. The package and process filters limit it to SpringBoard. It checks device family, OS build, local method ownership, signatures and the framework owning each implementation. If any check fails, preflight makes no replacements. The installer checks again before each write and verifies the result. It attempts to undo its own changes if a competing writer is observed. The Objective-C runtime has no atomic transaction for these four changes. Another tweak may still supersede or wrap a method. The 30-second check only reports that condition.
+
+## Reynard and other applications
+
+Reynard 0.26.1 supplies a local tab object for reordering and a separate user activity for new windows. For the new-window path, the browser attempts to detach the tab as the destination scene connects. Its tab bar cleans up the lifted-item state on drag completion. Declining a side-by-side destination earlier should leave a tab available. iPadOS can offer other outcomes, including a full-screen window. This needs a real test.
+
+NoSplit leaves each app's support for multiple scenes unchanged. Turning that off inside Reynard can cause its startup code to merge saved windows. Blanket rejection of all system drop sessions could also affect files, URLs and notification drags. NoSplit neither intercepts those general delegates nor cancels a transfer in progress. It does not inject into Reynard. It can remain installed through browser updates, although browser behavior can change.
+
+## What could go wrong?
+
+The expected failure modes include an untouched gesture, a full-screen fallback, a stuck or inaccessible existing layout, visual glitches, lost unsaved work, a SpringBoard crash or a repeated respring. A system-wide failure can interrupt all foreground apps. There is no OS or browser patch, new daemon, preferences change, installer script or automated reboot. Persistent device damage is unlikely from this design, but a safe recovery cannot be guaranteed. [Removal and recovery](README.md#undo-and-recovery) should be available before testing.
+
+The host tests exercised 38 Objective-C runtime cases, including rejected signatures, inherited or competing implementations, 11 writer-interleaving cases and 160,000 concurrent policy queries. Sixteen simulated launches were also run natively and on each of two emulated ARM targets. Separate checks exercised private file creation, size limits, rotation, malformed input, file conflicts and the offline reader. The package verifier checks the actual compiled libraries, imports, page hashes, install paths and process filter. A clean rebuild reproduced the same deb. These tests do not exercise a live device, its tweak loader, app switching, OS logging permissions or its installed combination of tweaks.
+
+## Reference material
+
+- [Device build and Apple download metadata](https://ipsw.me/download/iPad13,4/19C56) and [Apple iPadOS 15 release notes](https://support.apple.com/en-ca/108049)
+- [Historical Allow Multiple Apps setting](https://9to5mac.com/2020/02/17/how-to-turn-off-ipad-multitasking/) and [15.2 simulator preference inventory](https://theapplewiki.com/wiki/SpringBoardFoundation_Preferences#SBWorkspaceDefaults)
+- [Public 15.2 SpringBoard interface listing](https://github.com/xybp888/iOS-SDKs/blob/master/iPhoneOS15.2.sdk/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard.tbd) and [adjacent 15.5 header for SBMainWorkspace](https://github.com/lechium/iPhone_OS_15.5/blob/master/System/Library/PrivateFrameworks/SpringBoard/SBMainWorkspace.h)
+- [Apple's multiwindow drag documentation](https://developer.apple.com/documentation/uikit/supporting-multiple-windows-on-ipad)
+- Reynard 0.26.1 [drag item](https://github.com/minh-ton/reynard-browser/blob/0.26.1/browser/Reynard/Client/Extensions/UIDragItem%2BTab.swift#L28-L42), [tab bar](https://github.com/minh-ton/reynard-browser/blob/0.26.1/browser/Reynard/Client/Interface/TabBar/TabBar%2BDrag.swift#L88-L103), [scene connection](https://github.com/minh-ton/reynard-browser/blob/0.26.1/browser/Reynard/SceneDelegate.swift#L14-L23) and [window manager](https://github.com/minh-ton/reynard-browser/blob/0.26.1/browser/Reynard/Client/Windows/BrowserWindowManager.swift#L20-L57)
