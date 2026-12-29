@@ -1,8 +1,6 @@
 # NoSplit 0.2.0
 
-**Experimental. This version still needs physical testing.** NoSplit asks SpringBoard to keep apps full screen, including an unmodified copy of Reynard. It targets Split View, Slide Over, switcher pairing, the three-dot menu and dragging the top center of an app. It also hides the Home bar graphic when SpringBoard creates it. There are no settings, app modifications or padding changes.
-
-In a physical test, 0.1.0 skipped all changes when it couldn't verify that the Slide Over method belonged to SpringBoard. Version 0.2.0 leaves that method alone in this situation. The three main controls can still work. The extra Slide Over check and the Home bar change are independently optional. **A partial launch can still allow Slide Over.**
+**Experimental. Briefly tested on one iPad.** NoSplit asks SpringBoard to keep apps full screen, including an unmodified copy of Reynard. It targets Split View, Slide Over, switcher pairing, the three-dot menu and dragging the top center of an app. It also hides the Home bar graphic when SpringBoard creates it. There are no settings, app modifications or padding changes.
 
 [Download NoSplit-0.2.0.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/NoSplit-0.2.0.deb) · [Technical findings](FINDINGS.md) · [Checksums](../packages/SHA256SUMS) · [Build and tests](../BUILD.md)
 
@@ -13,6 +11,14 @@ In a physical test, 0.1.0 skipped all changes when it couldn't verify that the S
 | Existing tweaks | Replaces No Multitasking Dots. ReynardDefault Lite can stay installed. |
 
 Other models and builds are skipped at runtime. The package manager can check the OS version but cannot enforce this model list. A skipped launch can still write a short diagnostic record. TrollStore alone cannot load a SpringBoard tweak.
+
+## Initial iPad test
+
+On an 11-inch M1 iPad Pro (3rd generation) running iPadOS 15.2 with rootless Dopamine, dragging a Reynard tab to the edge opened a new window. The tester reported that everything still worked well after removing Trim. The exact window layout was not confirmed.
+
+Version 0.1.0 had skipped all changes on this iPad. Version 0.2.0 started in `partial` mode and passed the 30-second check for the workspace, app switcher grid, top-center drag and Home bar controls. It left the dedicated Slide Over method untouched because Apple’s Guided Access component supplied it.
+
+**Slide Over may still be available.** App switcher pairing and long-term stability also remain unverified.
 
 ## Before installing
 

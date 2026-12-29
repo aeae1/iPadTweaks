@@ -16,14 +16,15 @@ Experimental SpringBoard tweaks for **rootless iPadOS 15**. Packages include arm
 
 ## Tested on iPad
 
-The two packages listed below worked together on an **11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine**.
+All three tweaks were briefly tested on one **11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine**. ReynardDefault Lite and No Multitasking Dots ran together. NoSplit replaced the dots tweak for a separate test.
 
-| Version | Confirmed on this iPad |
+| Version | Observed on this iPad |
 | --- | --- |
 | ReynardDefault Lite 0.1.0 | Tapping an external web link opened it directly in Reynard. |
 | No Multitasking Dots 1.0.2 | The dots disappeared. Tapping their former location did nothing, and dragging there no longer moved the app. |
+| NoSplit 0.2.0 | Dragging a Reynard tab to the screen edge opened a new window. The tester reported normal use after removing Trim. |
 
-**NoSplit 0.2.0 is experimental and awaits device testing.** A physical test of 0.1.0 exposed a compatibility problem. An unexpected Slide Over implementation stopped activation, and a tab drag still opened Split View. Version 0.2.0 can leave that implementation alone while enabling the main controls. Slide Over may remain available. See the [test steps and log key](NoSplit/README.md#first-test).
+**NoSplit 0.2.0 remains experimental.** Four controls passed the 30-second check. NoSplit left the dedicated Slide Over method to Apple’s Guided Access component. Slide Over, app switcher pairing and long-term stability remain unverified. See the [device test notes](NoSplit/README.md#initial-ipad-test).
 
 ## Install and test
 

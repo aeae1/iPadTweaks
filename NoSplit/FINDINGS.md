@@ -23,11 +23,15 @@ All four signatures were present on the 19C56 device image. Each enabled policy 
 | SBFluidSwitcherGestureManager | `_shouldBeginFloatingApplicationPresentGesture:` | `B24@0:8@16` | Decline presenting a floating app by gesture. |
 | SBFluidSwitcherGestureManager | `_shouldSplitViewApplicationUnpinGesture:receiveTouch:` | `B32@0:8@16@24` | Decline the top-center unpin drag. This overlaps No Multitasking Dots 1.0.2. |
 
-NoSplit replaces the standalone dots package. It relies on SpringBoard's own menu creation decision and directly declines the unpin gesture. There is no visibility setter hook or global touch filter. The earlier device test of the standalone package does not validate NoSplit.
+NoSplit replaces the standalone dots package. It relies on SpringBoard's own menu creation decision and directly declines the unpin gesture. There is no visibility setter hook or global touch filter. The [initial NoSplit test](README.md#initial-ipad-test) was separate from the standalone dots test.
 
 ### Why 0.1.0 could skip every change
 
 One 0.1.0 device test left all methods untouched when the floating presentation method failed its image check. The Apple system image also contains a Guided Access override of this exact selector with the same signature. It lives in `GAXSBFluidSwitcherGestureManagerOverride` in `GAXSpringboardServer.bundle`. A non-native result alone cannot identify its source. Version 0.2.0 identifies this particular image in the log and leaves unexpected implementations untouched. There is no need to change Guided Access settings.
+
+### First device check with 0.2.0
+
+On the same iPad, 0.2.0 identified the Guided Access implementation and left it in place. The workspace, grid, unpin and Home bar controls remained installed at the 30-second check (`0x1b`). SpringBoard queried the workspace and unpin methods, and NoSplit requested that SpringBoard hide each new Home bar graphic. The grid method received no queries during the recorded interval. These checks cannot tell us whether a particular gesture was blocked.
 
 ### Home bar
 
@@ -41,7 +45,7 @@ A competing change detected during installation leaves NoSplit inactive. The wra
 
 ## Reynard and other applications
 
-Reynard 0.26.1 supplies a local tab object for reordering and a separate user activity for new windows. For the new-window path, the browser attempts to detach the tab as the destination scene connects. Its tab bar cleans up the lifted-item state on drag completion. Declining a side-by-side destination earlier should leave a tab available. iPadOS can offer other outcomes, including a full-screen window. This needs a real test.
+Reynard 0.26.1 supplies a local tab object for reordering and a separate user activity for new windows. For the new-window path, the browser attempts to detach the tab as the destination scene connects. Its tab bar cleans up the lifted-item state on drag completion. Declining a side-by-side destination earlier should leave a tab available. iPadOS can offer other outcomes, including a full-screen window. In the initial device test, an edge drag opened a new Reynard window. The report did not establish whether it occupied the full screen.
 
 NoSplit leaves each app's support for multiple scenes unchanged. Turning that off inside Reynard can cause its startup code to merge saved windows. Blanket rejection of all system drop sessions could also affect files, URLs and notification drags. NoSplit neither intercepts those general delegates nor cancels a transfer in progress. It does not inject into Reynard. It can remain installed through browser updates, although browser behavior can change.
 
