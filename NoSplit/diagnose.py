@@ -1,31 +1,79 @@
-"""Summarize NoSplit schema 1 logs offline without printing arbitrary input."""
+"""Summarize NoSplit schema 1 and 2 logs offline without printing arbitrary input."""
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
-NAMES = ("workspace", "grid", "slide", "unpin")
+QUERIES = ("workspace", "grid", "slide", "unpin")
+NAMES = QUERIES + ("home",)
+ESSENTIAL = 1 | 2 | 8  # workspace, grid and unpin
+COUNT_FIELDS = ("workspace_reads", "grid_checks", "slide_checks", "unpin_checks")
+ORIGINS = {"springboard", "guided-access", "unknown", "other", "unchecked"}
 STAGES = {"begin", "active", "skipped", "verify", "superseded",
           "unsupported-build", "unsupported-model", "activity"}
 RESULTS = {"unchecked", "no-class", "bad-parent", "missing", "inherited", "wrong-type",
-           "non-native", "ready", "changed", "installed", "restored", "unknown"}
+           "non-native", "ready", "changed", "installed", "unknown"}
 
 
 def parse(line):
-    fields = dict(pair.split("=", 1) for pair in line.decode("ascii").split())
-    if fields["schema"] != "1" or fields["stage"] not in STAGES:
+    pairs = line.decode("ascii").split()
+    fields = dict(pair.split("=", 1) for pair in pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Repeated log field")
+    schema = fields["schema"]
+    stage = fields["stage"]
+    valid_stages = STAGES | {"partial"} if schema == "2" else STAGES
+    if schema not in ("1", "2") or stage not in valid_stages:
         raise ValueError("Unsupported format")
-    row = {"stage": fields["stage"], "pid": int(fields["pid"]),
+    row = {"schema": schema, "stage": stage, "pid": int(fields["pid"]),
            "time": datetime.fromtimestamp(int(fields["epoch"]), timezone.utc)}
-    if row["stage"] != "begin":
-        statuses = [fields[key] for key in NAMES]
-        mask = int(fields["last_owned"], 16)
-        counts = [int(fields[key]) for key in
-                  ("workspace_reads", "grid_checks", "slide_checks", "unpin_checks")]
-        if (not set(statuses) <= RESULTS or not 0 <= mask <= 15 or
-                any(n < 0 or n > 0xffffffff for n in counts)):
-            raise ValueError("Invalid summary")
-        row.update(status=statuses, mask=mask, counts=counts)
+    if stage == "begin":
+        return row
+    names = NAMES if schema == "2" else QUERIES
+    valid_results = RESULTS | ({"inert"} if schema == "2" else {"restored"})
+    count_fields = COUNT_FIELDS + (("home_created", "home_hidden") if schema == "2" else ())
+    statuses = [fields[key] for key in names]
+    mask = int(fields["last_owned"], 16)
+    counts = [int(fields[key]) for key in count_fields]
+    if (not set(statuses) <= valid_results or not 0 <= mask < (1 << len(names)) or
+            any(n < 0 or n > 0xffffffff for n in counts)):
+        raise ValueError("Invalid summary")
+    row.update(status=statuses, mask=mask, counts=counts)
+    if schema == "2":
+        enabled = int(fields["enabled"], 16)
+        origin = fields["slide_origin"]
+        if (origin not in ORIGINS or not 0 <= enabled <= 31 or
+                (stage == "active" and enabled != 31) or
+                (stage == "partial" and not 0 < enabled < 31) or
+                (stage == "verify" and (not enabled or enabled & ~mask)) or
+                (stage == "superseded" and not enabled & ~mask) or
+                (stage == "skipped" and enabled != 0)):
+            raise ValueError("Invalid activation")
+        row.update(enabled=enabled, origin=origin)
     return row
+
+
+def methods(bits):
+    return ", ".join(name for i, name in enumerate(NAMES) if bits & (1 << i))
+
+
+def activation(row):
+    # A pass-through can remain installed after a race without being enabled.
+    enabled = row["enabled"]
+    missing = ESSENTIAL & ~(enabled & row["mask"])
+    if not enabled:
+        lines = ["  Activation skipped."]
+    elif missing:
+        lines = ["  Essential methods unavailable at last check  " + methods(missing)]
+    else:
+        lines = ["  Essential methods present at last check  " + methods(ESSENTIAL)]
+    if enabled != 31:
+        lines.append("  Disabled at startup  " + ", ".join(
+            f"{name} {row['status'][i]}" for i, name in enumerate(NAMES) if not enabled & (1 << i)))
+    inactive = row["mask"] & ~enabled
+    if inactive:
+        lines.append("  Installed but inactive  " + methods(inactive))
+    lines.append("  Slide Over method origin  " + row["origin"])
+    return lines
 
 
 def summarize(paths):
@@ -43,6 +91,7 @@ def summarize(paths):
                 malformed += 1
                 continue
             if (not sessions or row["stage"] == "begin" or
+                    sessions[-1][-1]["schema"] != row["schema"] or
                     sessions[-1][-1]["pid"] != row["pid"]):
                 sessions.append([])
             sessions[-1].append(row)
@@ -58,17 +107,27 @@ def summarize(paths):
         if last["stage"].startswith("unsupported"):
             lines.append("  Device or build check declined activation.")
             continue
-        if last["stage"] == "skipped":
+        if last["schema"] == "2":
+            lines.extend(activation(last))
+            enabled = last["enabled"]
+            if not enabled:
+                continue
+        elif last["stage"] == "skipped":
             lines.append("  Activation skipped. " + ", ".join(
-                f"{n} {s}" for n, s in zip(NAMES, last["status"]) if s != "ready"))
+                f"{n} {s}" for n, s in zip(QUERIES, last["status"]) if s != "ready"))
             continue
-        if "superseded" in stages or last["mask"] != 15:
-            lines.append("  Methods no longer owned at last check  " +
-                         ", ".join(n for i, n in enumerate(NAMES) if not last["mask"] & (1 << i)))
+        else:
+            enabled = 15
+        lost = enabled & ~last["mask"]
+        if lost:
+            lines.append("  Methods no longer owned at last check  " + methods(lost))
         elif "verify" not in stages:
             lines.append("  No 30-second verification in these records.")
         lines.append("  Cumulative queries  " + ", ".join(
-            f"{n} {c}" for n, c in zip(NAMES, last["counts"])))
+            f"{n} {c}" for n, c in zip(QUERIES, last["counts"])))
+        if last["schema"] == "2":
+            created, hidden = last["counts"][4:]
+            lines.append(f"  Home indicator  factory calls {created}, hide requests {hidden}")
     return "\n".join(lines)
 
 

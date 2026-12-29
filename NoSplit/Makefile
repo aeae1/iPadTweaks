@@ -41,7 +41,7 @@ test:
 	$(HOSTCC) $(TESTFLAGS) tests/test_filelog.c -o build/filelog
 	./build/filelog
 	$(HOSTCC) $(TESTFLAGS) tests/simulation.c -o build/simulation
-	set -e; for i in $$(seq 0 15); do ./build/simulation $$i; done
+	set -e; for i in $$(seq 0 31); do ./build/simulation $$i; done
 	python3 tests/diagnostics.py
 
 .PHONY: arm-test

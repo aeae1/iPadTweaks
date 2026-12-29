@@ -30,7 +30,7 @@ for arch in ('arm64', 'arm64e'):
                 raise ValueError('Unexpected mock segment', name, count)
             segments.append((base+address, length, flags, blob[pos:pos+count]))
         off += size
-    for case in range(16):
+    for case in range(32):
         cpu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
         cpu.ctl_set_cpu_model(UC_CPU_ARM64_MAX)
         for addr, length, flags, content in segments:
@@ -45,4 +45,4 @@ for arch in ('arm64', 'arm64e'):
         assert cpu.reg_read(UC_ARM64_REG_PC) == base+128, (arch, case, 'execution limit')
         error = cpu.reg_read(UC_ARM64_REG_X0)
         assert not error, (arch, case, 'simulation.c line', error)
-    print('PASS', arch, '16 launch, policy, logging and verification scenarios')
+    print('PASS', arch, '32 launch, policy, logging and verification scenarios')

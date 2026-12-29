@@ -8,6 +8,7 @@ typedef struct objc_selector *SEL;
 typedef struct objc_method *Method;
 typedef void (*IMP)(void);
 extern Class objc_lookUpClass(const char *);
+extern Class object_getClass(id);
 extern Class class_getSuperclass(Class);
 extern int pthread_main_np(void);
 extern SEL sel_registerName(const char *);

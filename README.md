@@ -8,7 +8,7 @@ Experimental SpringBoard tweaks for **rootless iPadOS 15**. Packages include arm
 | --- | --- | --- |
 | [ReynardDefault Lite](ReynardDefaultLite/) | Hand ordinary Safari-bound web links to Reynard. | [ReynardDefaultLite-0.1.0.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/ReynardDefaultLite-0.1.0.deb) |
 | [No Multitasking Dots](NoMultitaskingDots/) | Hide the three dots and suppress the Split View unpin drag. | [NoMultitaskingDots-1.0.2.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/NoMultitaskingDots-1.0.2.deb) |
-| [NoSplit](NoSplit/) | Suppress Split View, Slide Over and the dots. Experimental, 11-inch M1 iPad Pro on 15.2 build 19C56 only. | [NoSplit-0.1.0.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/NoSplit-0.1.0.deb) |
+| [NoSplit](NoSplit/) | Target Split View, Slide Over and the dots. Hide the Home bar graphic. Experimental, 11-inch M1 iPad Pro on 15.2 build 19C56 only. | [NoSplit-0.2.0.deb](https://github.com/aeae1/iPadTweaks/raw/refs/heads/main/packages/NoSplit-0.2.0.deb) |
 
 [NoSplit setup, logs and recovery](NoSplit/README.md) · [15.2 technical findings](NoSplit/FINDINGS.md)
 
@@ -16,14 +16,14 @@ Experimental SpringBoard tweaks for **rootless iPadOS 15**. Packages include arm
 
 ## Tested on iPad
 
-Only the two packages listed below were tested together on an **11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine**.
+The two packages listed below worked together on an **11-inch iPad Pro (3rd generation, 2021, M1) running iPadOS 15.2 with rootless Dopamine**.
 
 | Version | Confirmed on this iPad |
 | --- | --- |
 | ReynardDefault Lite 0.1.0 | Tapping an external web link opened it directly in Reynard. |
 | No Multitasking Dots 1.0.2 | The dots disappeared. Tapping their former location did nothing, and dragging there no longer moved the app. |
 
-**NoSplit 0.1.0 has not been tested on a physical iPad.** These results cover one device and OS version. Other configurations and long-term stability remain unverified.
+**NoSplit 0.2.0 is experimental and awaits device testing.** A physical test of 0.1.0 exposed a compatibility problem. An unexpected Slide Over implementation stopped activation, and a tab drag still opened Split View. Version 0.2.0 can leave that implementation alone while enabling the main controls. Slide Over may remain available. See the [test steps and log key](NoSplit/README.md#first-test).
 
 ## Install and test
 

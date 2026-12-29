@@ -12,12 +12,19 @@ static int ns_append_line(const char *, unsigned);
 
 enum Scenario { OK, PROCESS, OFF_MAIN, MODEL, VERSION, SYSCTL_FAIL, LONG_NAME,
                 QUEUE_FAIL, LOG_BLOCKED, UNKNOWN_IMAGE, FOREIGN_IMAGE,
-                OTHER_OWNER, LOG_LOST, ALT5, ALT6, ALT7, CASES };
+                OTHER_OWNER, LOG_LOST, ALT5, ALT6, ALT7, GAX, OTHER_SLIDE,
+                UNKNOWN_SLIDE, NO_PILL, NON_UIKIT, GAX_NO_PILL, OVERRIDE_SETTER,
+                BAD_SETTER, OTHER_CHILD, SELF_CHILD, NIL_CHILD, WORKER_CHILD,
+                LATE_SETTER, REENTER, SHADOW, FOREIGN_FACTORY, CASES };
 static int mode, error, set_count, log_count, wait_count, warnings;
 struct dispatch_queue_s { int unused; } _dispatch_main_q, bg;
 struct objc_method { IMP function; const char *signature; };
-struct objc_class { Class base; } base, ws, grid, gm;
-struct objc_selector { unsigned index; } identifiers[CHECKS];
+struct objc_class { Class base; } base, ws, grid, gm, grabber, ui, visual;
+struct objc_object { Class isa; } target, ornament, other;
+static int worker, nested;
+static unsigned hidden, made;
+static struct objc_method setMethod, alternate;
+struct objc_selector { unsigned index; } identifiers[CHECKS + 1];
 static struct objc_method methods[CHECKS];
 typedef void (*Work)(void *);
 struct Job { Queue queue; void *arg; Work task; };
@@ -78,7 +85,7 @@ int snprintf(char *dst, unsigned long size, const char *fmt, ...) {
     return 2;
 }
 #endif
-int pthread_main_np(void) { return mode != OFF_MAIN && !on_writer; }
+int pthread_main_np(void) { return mode != OFF_MAIN && !on_writer && !worker; }
 const char *getprogname(void) { return mode == PROCESS ? "Reynard" : "SpringBoard"; }
 int sysctlbyname(const char *key, void *dst, unsigned long *n, void *newp, unsigned long m) {
     VERIFY(!newp && !m && *n == 32);
@@ -97,13 +104,56 @@ int sysctlbyname(const char *key, void *dst, unsigned long *n, void *newp, unsig
     return 0;
 }
 static _Bool prior(id self, SEL cmd) { (void)self; (void)cmd; return 1; }
+static _Bool slide(id self, SEL cmd, id gesture) {
+    VERIFY(!self && !gesture && cmd == identifiers + PRESENT);
+    return 1;
+}
+static id create(id self, SEL cmd) {
+    VERIFY(self == &target && cmd == identifiers + HOME);
+    ++made;
+    if (mode == NIL_CHILD) return 0;
+    if (mode == SELF_CHILD) return self;
+    return mode == OTHER_CHILD ? &other : &ornament;
+}
+static id request_child(void) {
+    return ((id (*)(id, SEL))methods[HOME].function)(&target, identifiers + HOME);
+}
+static void hide_child(id child, SEL s, _Bool h) {
+    VERIFY(child == &ornament && s == identifiers+CHECKS && h && !worker);
+    ++hidden;
+    if (mode == REENTER && !nested) {
+        nested = 1;
+        VERIFY(request_child() == child);
+        nested = 0;
+    }
+}
+Class object_getClass(id child) { VERIFY(child && !worker); return child->isa; }
 int dladdr(const void *addr, NSImage *out) {
-    VERIFY(addr == (const void *)(IMP)prior);
-    out->image = mode == FOREIGN_IMAGE ? "/other/SpringBoard" :
-        "/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard";
+    if (addr == (const void *)(IMP)hide_child) {
+        out->image = mode == NON_UIKIT ? "/other/UIKitCore" :
+            "/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore";
+        return 1;
+    }
+    if (addr == (const void *)(IMP)slide) {
+        if (mode == UNKNOWN_SLIDE) return 0;
+        if (mode == GAX || mode == GAX_NO_PILL) {
+            out->image = "/System/Library/AccessibilityBundles/GAXSpringboardServer.bundle/GAXSpringboardServer";
+            return 1;
+        }
+        if (mode == OTHER_SLIDE) {
+            out->image = "/other/Test.dylib";
+            return 1;
+        }
+    }
+    out->image = mode == FOREIGN_IMAGE || (mode == FOREIGN_FACTORY && addr == (const void *)(IMP)create)
+        ? "/other/SpringBoard" : "/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard";
     return mode != UNKNOWN_IMAGE;
 }
 Class objc_lookUpClass(const char *name) {
+    if (ns_equal(name, "UIView")) return &ui;
+    if (ns_equal(name, "SBHomeGrabberView")) return &grabber;
+    if (ns_equal(name, "MTLumaDodgePillView"))
+        return mode == NO_PILL || mode == GAX_NO_PILL ? 0 : &visual;
     if (ns_equal(name, "SBWorkspace")) return &base;
     if (ns_equal(name, "SBMainWorkspace")) return &ws;
     if (ns_equal(name, "SBFluidSwitcherViewController")) return &grid;
@@ -112,6 +162,8 @@ Class objc_lookUpClass(const char *name) {
 }
 Class class_getSuperclass(Class c) { return c->base; }
 SEL sel_registerName(const char *name) {
+    if (ns_equal(name, "_newPillView")) return identifiers + HOME;
+    if (ns_equal(name, "setHidden:")) return identifiers + CHECKS;
     if (ns_equal(name, "isMedusaEnabled")) return identifiers;
     if (ns_equal(name, "displayItemSupportsMedusa:")) return identifiers+1;
     if (ns_equal(name, "_shouldBeginFloatingApplicationPresentGesture:")) return identifiers+2;
@@ -121,7 +173,13 @@ SEL sel_registerName(const char *name) {
 Method class_getInstanceMethod(Class c, SEL s) {
     unsigned i = s->index;
     if (c == &base) return 0;
-    VERIFY(c == (i==0 ? &ws : i==1 ? &grid : &gm));
+    if (i == CHECKS) {
+        VERIFY(c == &ui || c == &visual);
+        return mode == OVERRIDE_SETTER && c == &visual ? &alternate : &setMethod;
+    }
+    if (c == &ui) return 0;
+    VERIFY(c == (i==0 ? &ws : i==1 ? &grid : i==HOME ? &grabber : &gm));
+    if (mode == SHADOW && i == 0 && made) return &alternate;
     return &methods[i];
 }
 const char *method_getTypeEncoding(Method m) { return m->signature; }
@@ -135,17 +193,28 @@ IMP method_setImplementation(Method m, IMP f) {
 static void query(void) {
     VERIFY(!((_Bool (*)(id, SEL))methods[0].function)(0,identifiers));
     VERIFY(!((_Bool (*)(id, SEL, id))methods[1].function)(0,identifiers+1,0));
-    VERIFY(!((_Bool (*)(id, SEL, id))methods[2].function)(0,identifiers+2,0));
+    VERIFY(((_Bool (*)(id, SEL, id))methods[2].function)(0,identifiers+2,0) == !ns_on(PRESENT));
     VERIFY(!((_Bool (*)(id, SEL, id, id))methods[3].function)(0,identifiers+3,0,0));
 }
 int simulate(int scenario) {
     mode = scenario;
+    grabber.base = visual.base = &ui;
+    ui.base = &base;
+    target.isa = &grabber;
+    ornament.isa = &visual;
+    other.isa = &ui;
+    identifiers[CHECKS].index = CHECKS;
+    setMethod.signature = mode == BAD_SETTER ? "v20@0:8i16" : "v20@0:8B16";
+    setMethod.function = (IMP)hide_child;
     ws.base = grid.base = gm.base = &base;
     for (unsigned i = 0; i < CHECKS; ++i) {
         identifiers[i].index = i;
         methods[i].signature = i == 0 ? "B16@0:8" : i == 3 ? "B32@0:8@16@24" : "B24@0:8@16";
         methods[i].function = (IMP)prior;
     }
+    methods[PRESENT].function = (IMP)slide;
+    methods[HOME].signature = "@16@0:8";
+    methods[HOME].function = (IMP)create;
     ns_load();
     VERIFY(end_job == 1 && jobs[0].queue == &_dispatch_main_q && !set_count && !log_count);
     drain();
@@ -164,8 +233,22 @@ int simulate(int scenario) {
 #endif
         return error;
     }
-    VERIFY(set_count == 4 && ns_owned() == 15);
-    if (set_count != 4) return error;
+    int keep_slide = (mode >= GAX && mode <= UNKNOWN_SLIDE) || mode == GAX_NO_PILL;
+    int keep_home = (mode >= NO_PILL && mode <= BAD_SETTER) || mode == FOREIGN_FACTORY;
+    unsigned plan = 31u - 4u * keep_slide - 16u * keep_home;
+    int writes = 5 - keep_slide - keep_home;
+    VERIFY(set_count == writes && ns_owned() == plan && enabled == plan);
+    if (set_count != writes) return error;
+    if (mode == LATE_SETTER) setMethod.function = 0;
+    if (mode == SHADOW) alternate.function = methods[0].function;
+    worker = mode == WORKER_CHILD;
+    id result = request_child();
+    worker = 0;
+    VERIFY(result == (mode == OTHER_CHILD ? &other : mode == SELF_CHILD ? &target :
+        mode == NIL_CHILD ? 0 : &ornament));
+    VERIFY(made == (mode == REENTER ? 2u : 1u));
+    VERIFY(hidden == (!keep_home && (mode < OTHER_CHILD || mode > LATE_SETTER)));
+    VERIFY(calls[HOME] == (keep_home ? 0u : made) && calls[HOME_HIDDEN] == hidden);
     for (int i = 0; i < 1000; ++i) query();
     if (mode == QUEUE_FAIL) {
         VERIFY(!log_count && !audit.task && !wait_count); return error;
@@ -186,16 +269,25 @@ int simulate(int scenario) {
     run(slow);
     if (mode == OTHER_OWNER) methods[2].function = (IMP)prior;
     run(audit); drain();
-    VERIFY(log_count == 5 && !warnings && set_count == 4);
-    VERIFY(owned == (mode == OTHER_OWNER ? 11u : 15u));
+    VERIFY(log_count == 5 && !warnings && set_count == writes);
+    VERIFY(owned == (mode == OTHER_OWNER ? 27u : mode == SHADOW ? 30u : plan));
 #ifndef NS_ARM
-    VERIFY(strstr(logs[0], "stage=begin") && strstr(logs[1], "stage=active"));
-    VERIFY(strstr(logs[2], "workspace_reads=1000 grid_checks=1000 slide_checks=1000 unpin_checks=1000"));
+    VERIFY(strstr(logs[0], "stage=begin") && strstr(logs[1], plan == ALL ? "stage=active" : "stage=partial"));
+    VERIFY(strstr(logs[2], "workspace_reads=1000 grid_checks=1000"));
+    VERIFY(strstr(logs[2], keep_slide ? "slide_checks=0 unpin_checks=1000" :
+                                     "slide_checks=1000 unpin_checks=1000"));
+    if (keep_slide) {
+        VERIFY(strstr(logs[1], "slide=non-native"));
+        VERIFY(strstr(logs[1], mode == OTHER_SLIDE ? "slide_origin=other" :
+             mode == UNKNOWN_SLIDE ? "slide_origin=unknown" : "slide_origin=guided-access"));
+    }
+    VERIFY(!strstr(logs[1], "/other/") && !strstr(logs[1], "/System/"));
+    VERIFY(strstr(logs[2], hidden ? "home_hidden=1" : "home_hidden=0"));
     VERIFY(strstr(logs[3], "workspace_reads=1001"));
-    VERIFY(strstr(logs[4], mode == OTHER_OWNER ? "stage=superseded" : "stage=verify"));
+    VERIFY(strstr(logs[4], mode == OTHER_OWNER || mode == SHADOW ? "stage=superseded" : "stage=verify"));
     for (int i = 0; i < log_count; ++i) {
         VERIFY(!strstr(logs[i],"iPad13") && !strstr(logs[i],"19C56") && !strstr(logs[i],"Reynard"));
-        if (!mode) fputs(logs[i], stdout);
+        if (!mode || mode == GAX) fputs(logs[i], stdout);
     }
 #endif
     return error;

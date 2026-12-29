@@ -14,7 +14,7 @@ This analysis used the system volume in Apple's public `iPad_Pro_Spring_2021_15.
 
 ## Four local decisions
 
-All four signatures were present on the 19C56 device image. Each replacement returns false. All are instance methods. The same lookup and exact type checks repeat at runtime.
+All four signatures were present on the 19C56 device image. Each enabled policy replacement returns false. All are instance methods. The same lookup and exact type checks repeat at runtime.
 
 | Class | Decision | Encoding | Intended effect |
 | --- | --- | --- | --- |
@@ -25,7 +25,19 @@ All four signatures were present on the 19C56 device image. Each replacement ret
 
 NoSplit replaces the standalone dots package. It relies on SpringBoard's own menu creation decision and directly declines the unpin gesture. There is no visibility setter hook or global touch filter. The earlier device test of the standalone package does not validate NoSplit.
 
-The setup runs once on the main queue. The package and process filters limit it to SpringBoard. It checks device family, OS build, local method ownership, signatures and the framework owning each implementation. If any check fails, preflight makes no replacements. The installer checks again before each write and verifies the result. It attempts to undo its own changes if a competing writer is observed. The Objective-C runtime has no atomic transaction for these four changes. Another tweak may still supersede or wrap a method. The 30-second check only reports that condition.
+### Why 0.1.0 could skip every change
+
+One 0.1.0 device test left all methods untouched when the floating presentation method failed its image check. The Apple system image also contains a Guided Access override of this exact selector with the same signature. It lives in `GAXSBFluidSwitcherGestureManagerOverride` in `GAXSpringboardServer.bundle`. A non-native result alone cannot identify its source. Version 0.2.0 identifies this particular image in the log and leaves unexpected implementations untouched. There is no need to change Guided Access settings.
+
+### Home bar
+
+On 19C56, `-[SBHomeGrabberView _newPillView]` has encoding `@16@0:8`. SpringBoard creates a visual child and explicitly disables hit testing on it. It handles pointer input separately. Hiding the parent directly can trigger an assertion. NoSplit calls the validated factory once and returns the same object with the same ownership. On the main thread it requests hiding only for an exact `MTLumaDodgePillView` that still inherits the validated UIKit `UIView` implementation of `setHidden:`. It does not hook that setter, change safe areas, alter keyboard padding or change Home gestures. Existing views and other classes can remain visible.
+
+### Setup and conflicts
+
+Setup runs once on the main queue. Process, model and build guards precede method checks. The workspace, grid and unpin checks must all pass. A failed Slide Over or Home bar preflight only skips that feature. Version 0.2.0 installs forwarding wrappers with their effects disabled, then enables the selected group in one atomic step after verifying all entries. It resolves the currently visible method again so a later category cannot leave an old slot looking active.
+
+A competing change detected during installation leaves NoSplit inactive. The wrappers forward to the validated original implementations. A second write to roll back a slot could overwrite a newer owner, so there are no rollback writes. The runtime offers no atomic compare-and-swap for method replacement. A simultaneous writer can still be displaced between the last check and the swap, and another tweak can wrap or replace a method after activation. A one-time check at about 30 seconds reports the observed ownership without trying to regain it.
 
 ## Reynard and other applications
 
@@ -37,7 +49,7 @@ NoSplit leaves each app's support for multiple scenes unchanged. Turning that of
 
 The expected failure modes include an untouched gesture, a full-screen fallback, a stuck or inaccessible existing layout, visual glitches, lost unsaved work, a SpringBoard crash or a repeated respring. A system-wide failure can interrupt all foreground apps. There is no OS or browser patch, new daemon, preferences change, installer script or automated reboot. Persistent device damage is unlikely from this design, but a safe recovery cannot be guaranteed. [Removal and recovery](README.md#undo-and-recovery) should be available before testing.
 
-The host tests exercised 38 Objective-C runtime cases, including rejected signatures, inherited or competing implementations, 11 writer-interleaving cases and 160,000 concurrent policy queries. Sixteen simulated launches were also run natively and on each of two emulated ARM targets. Separate checks exercised private file creation, size limits, rotation, malformed input, file conflicts and the offline reader. The package verifier checks the actual compiled libraries, imports, page hashes, install paths and process filter. A clean rebuild reproduced the same deb. These tests do not exercise a live device, its tweak loader, app switching, OS logging permissions or its installed combination of tweaks.
+Host tests exercised 55 Objective-C runtime cases, including 14 writer interleavings and 200,000 concurrent calls. The tests cover optional controls, changed implementations, nested Home bar creation, unexpected child objects and off-main use. Thirty-two simulated launches ran natively and on each of two emulated ARM targets. Separate checks exercised file creation, size limits, rotation, malformed input, file conflicts and both offline log formats. Package checks cover the libraries, imports, page hashes, install paths and process filter. These checks cannot validate a live device, its tweak loader, app switching, actual bar visibility, OS file permissions or a particular combination of tweaks.
 
 ## Reference material
 

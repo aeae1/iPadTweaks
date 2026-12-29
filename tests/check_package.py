@@ -79,9 +79,16 @@ for i in range(2):
                     b'B16@0:8', b'B24@0:8@16', b'B32@0:8@16@24']
         for token in (b'SBMedusaEnabled', b'medusaCapabilities', b'isMultitaskingAllowed',
                       b'modifyApplicationContext:', b'canHandleSession:', b'com.minh-ton',
-                      b'setHidden:', b'didMoveToWindow', b'UIApplicationSupportsMultipleScenes'):
+                      b'setAlpha:', b'didMoveToWindow', b'UIApplicationSupportsMultipleScenes',
+                      b'safeAreaInsets', b'_calculatePresence', b'_pointerHitTestBlockingView'):
             assert token not in binary, token
-        # No Foundation, Objective-C messaging, network, task or preference APIs.
+        if ver == '0.2.0':
+            required.extend([b'SBHomeGrabberView', b'_newPillView', b'MTLumaDodgePillView',
+                             b'UIView', b'setHidden:', b'@16@0:8', b'v20@0:8B16', b'guided-access'])
+            assert b'v=0.2.0 schema=2' in binary and b'home_hidden=' in binary
+        else:
+            assert ver == '0.1.0' and b'setHidden:' not in binary
+        # No Foundation, generic messaging, network, task or preference APIs.
         expected = set('''___error ___stack_chk_fail ___stack_chk_guard __dispatch_main_q
             _class_getInstanceMethod _class_getSuperclass _close _dispatch_after_f
             _dispatch_async_f _dispatch_queue_create _dispatch_time _dladdr _fstat
@@ -89,6 +96,8 @@ for i in range(2):
             _method_getTypeEncoding _method_setImplementation _mkdir _objc_lookUpClass
             _open _openat _pthread_main_np _renameat _sel_registerName _snprintf
             _sysctlbyname _syslog _time _write dyld_stub_binder'''.split())
+        if ver == '0.2.0':
+            expected.add('_object_getClass')
         actual = set(subprocess.check_output(['llvm-nm', '--arch=' + label, '-u', '-'],
                                               input=buf).decode().split())
         assert actual == expected, (actual - expected, expected - actual)
